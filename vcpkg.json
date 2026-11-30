@@ -1,9 +1,17 @@
 {
   "name": "main",
   "version-string": "latest",
+  "builtin-baseline": "ba33ef1a2fb3c6519e819cd767bb8fd1677f1323",
   "dependencies": [
     "poco",
-    "qt",
+    {
+      "name": "qtbase",
+      "version>=": "6.12.0"
+    },
+    {
+      "name": "qtserialport",
+      "version>=": "6.12.0"
+    },
     "gtest"
   ]
 }

@@ -1,22 +1,31 @@
-set(HEADER_FILE "${HEADER_DIR}/version.h")
-set(CACHE_FILE "${CACHE_DIR}/BuildNumberCache.txt")
+set(HEADER_FILE "${OUTPUT_DIR}/buildNumber.h")
+set(CACHE_FILE "${OUTPUT_DIR}/BuildNumberCache.txt")
 
-IF(EXISTS ${CACHE_FILE})
-    file(READ ${CACHE_FILE} BUILD_NUMBER)
-    math(EXPR BUILD_NUMBER "${BUILD_NUMBER}+1")
-ELSE()
-    set(BUILD_NUMBER "1")
-ENDIF()
-
-#Update the cache
-file(WRITE ${CACHE_FILE} "${BUILD_NUMBER}")
-
-#Create the header
-if(CMAKE_BUILD_TYPE STREQUAL "Release")
-    file(READ ${HEADER_FILE} DEF_LIST)
-    string(REGEX REPLACE  "#define BUILD_NUMBER(\t)+[0-9]+"	"#define BUILD_NUMBER\t\t\t\t\t${BUILD_NUMBER}" DEF_LIST ${DEF_LIST})
-    file(WRITE ${HEADER_FILE} ${DEF_LIST})
+if(EXISTS "${CACHE_FILE}")
+    file(READ "${CACHE_FILE}" BUILD_NUMBER)
+elseif(EXISTS "${SEED_FILE}")
+    file(READ "${SEED_FILE}" BUILD_NUMBER)
+else()
+    set(BUILD_NUMBER "0")
+endif()
+string(STRIP "${BUILD_NUMBER}" BUILD_NUMBER)
+if(NOT BUILD_NUMBER MATCHES "^[0-9]+$")
+    set(BUILD_NUMBER "0")
 endif()
 
-#Feedback
-message("Build number: ${BUILD_NUMBER}")
+if(BUILD_CONFIG STREQUAL "Release" OR NOT EXISTS "${CACHE_FILE}")
+    if(BUILD_CONFIG STREQUAL "Release")
+        math(EXPR BUILD_NUMBER "${BUILD_NUMBER}+1")
+    endif()
+    file(WRITE "${CACHE_FILE}" "${BUILD_NUMBER}")
+endif()
+
+set(HEADER_CONTENT "#pragma once\n\n#define BUILD_NUMBER ${BUILD_NUMBER}\n")
+if(EXISTS "${HEADER_FILE}")
+    file(READ "${HEADER_FILE}" OLD_CONTENT)
+endif()
+if(NOT "${OLD_CONTENT}" STREQUAL "${HEADER_CONTENT}")
+    file(WRITE "${HEADER_FILE}" "${HEADER_CONTENT}")
+endif()
+
+message(STATUS "Build number: ${BUILD_NUMBER}")

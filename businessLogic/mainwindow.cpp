@@ -94,7 +94,9 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 		return;
 	}
 	if (resBtn == QMessageBox::Yes) {
-		saveConcentrationValue();
+		if (pchbGCm3->isChecked()) {
+			saveConcentrationValue();
+		}
 		controller->saveCurrentWorkSpace();
 	}
 	event->accept();
@@ -259,6 +261,8 @@ void MainWindow::setTimerInterval() {
 	timer->setInterval(controller->getDelayTime() * 1000);
 }
 void MainWindow::prepareTheGasAirMixtureButtonClicked() {
+	controller->resetDelivery();
+	controller->setTimesMode(pchbTimes->isChecked());
 	if (pchbGCm3->isChecked()) {
 		saveConcentrationValue();
 		controller->prepareTheGasAirMixture();
@@ -273,24 +277,26 @@ void MainWindow::prepareTheGasAirMixtureButtonClicked() {
 	controller->setReadyToGo(true);
 }
 void MainWindow::startButtonClicked() {
+	if (0 >= pspbTimesofInnings->value()) {
+		return;
+	}
+	controller->resetDelivery();
 	controller->valveCloseCommand('A');
-	timer->start(controller->getDelayTime()); 
+	setTimerInterval();
+	timer->start();
 }
 void MainWindow::timeOutSlot() {
 	auto count = pspbTimesofInnings->value();
-	if (0 <= count) {
-		count--;
-		pspbTimesofInnings->setValue(count);
-		if (prbtSequenceStart->isChecked()) {
-			controller->startUpSequenceAirDelivery();
-		}
-		if (prbtShuffleStart->isChecked()) {
-			controller->startUpShuffleAirDelivery();
-		}
-		if (0 == count) {
-			std::this_thread::sleep_for(std::chrono::milliseconds(controller->getDelayTime()));
-			stopButtonClicked();
-		}
+	if (0 >= count) {
+		stopButtonClicked();
+		return;
+	}
+	pspbTimesofInnings->setValue(count - 1);
+	if (prbtSequenceStart->isChecked()) {
+		controller->startUpSequenceAirDelivery();
+	}
+	if (prbtShuffleStart->isChecked()) {
+		controller->startUpShuffleAirDelivery();
 	}
 }
 void MainWindow::stopButtonClicked() {
@@ -299,14 +305,12 @@ void MainWindow::stopButtonClicked() {
 	controller->stopAirDelivery();
 }
 void MainWindow::pauseButtonClicked() {
-	static bool times;
-	if (times) {
+	if (timer->isActive()) {
 		timer->stop();
 	}
-	else {
+	else if (0 < pspbTimesofInnings->value()) {
 		timer->start();
 	}
-	times ^= times;
 }
 void MainWindow::manualSettingClicked() {
 	auto command = ptxtSerialPort->text();

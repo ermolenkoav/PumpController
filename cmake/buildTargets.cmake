@@ -1,5 +1,6 @@
 add_subdirectory(businessLogic)
 add_subdirectory(apps)
 if(ENABLE_UNIT_TESTS)
+    enable_testing()
     add_subdirectory(tests)
 endif(ENABLE_UNIT_TESTS)
