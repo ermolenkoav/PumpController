@@ -65,6 +65,7 @@ ipch
 
 # Cmake folder
 /build
+/builds
 
 # CMake files
 CMakeCache.txt

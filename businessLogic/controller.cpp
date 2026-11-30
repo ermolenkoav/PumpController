@@ -20,7 +20,7 @@ double Controller::getStartValue(int index) {
 	return pumpControllerModel->getValue(index);
 }
 bool Controller::serialPortInitialization(const QString& selectedDevice) {
-	bool state;
+	bool state = false;
 	if (!pSerialPort->isOpen()) {
 		pSerialPort->setPortName(selectedDevice);
 		pSerialPort->setBaudRate(QSerialPort::Baud115200);
@@ -28,10 +28,11 @@ bool Controller::serialPortInitialization(const QString& selectedDevice) {
 		pSerialPort->setParity(QSerialPort::NoParity);
 		pSerialPort->setStopBits(QSerialPort::OneStop);
 		pSerialPort->setFlowControl(QSerialPort::NoFlowControl);
-		pSerialPort->open(QIODevice::ReadWrite);
-		state = true;
+		state = pSerialPort->open(QIODevice::ReadWrite);
+		if (!state) {
+			pumpControllerView->errorMessage(pSerialPort->errorString().toStdString());
+		}
 	} else {
-		state = false;
 		pumpControllerView->errorMessage("Com port is open");
 	}
 	return state;
@@ -42,73 +43,89 @@ void Controller::cleaningAirSystem() {
 	sendCommand(2, 6);
 }
 void Controller::sendCommand(int length, int times) {
+	auto& data = pumpControllerModel->sendCommandData;
+	if (length <= 0 || !pSerialPort->isOpen()) {
+		data.clear();
+		return;
+	}
 	for (auto it = 0; it < times; ++it) {
-		if (pumpControllerModel->sendCommandData.empty()) {
+		if (data.size() < static_cast<size_t>(length)) {
 			break;
 		}
-		if (pSerialPort->isOpen()) {
-			QByteArray sendBuffer;
-			sendBuffer.reserve(length);
-			for (auto jt = 0; jt < length; ++jt) {
-				sendBuffer[jt] = pumpControllerModel->sendCommandData.front();
-				pumpControllerModel->sendCommandData.pop_front();
-			}
-			if ('S' == sendBuffer[1]) {
-				log->logEvent(sendBuffer[0]);
-			}
-			if ('6' == sendBuffer[1]) {
-				pumpControllerView->changeCartridgeView(sendBuffer[0] - 'A', true);
-			}
-			pSerialPort->write(sendBuffer);
-			pSerialPort->waitForBytesWritten(150);
-			std::this_thread::sleep_for(std::chrono::milliseconds(700));
-			pumpControllerView->changeCartridgeView(sendBuffer[0] - 'A', false);
+		QByteArray sendBuffer;
+		for (auto jt = 0; jt < length; ++jt) {
+			sendBuffer.append(data.front());
+			data.pop_front();
+		}
+		const int cartridge = sendBuffer[0] - 'A';
+		const bool isCartridge = 0 <= cartridge && cartridge < NumValves;
+		if (sendBuffer.size() > 1 && 'S' == sendBuffer[1]) {
+			log->logEvent(sendBuffer[0]);
+		}
+		if (isCartridge && sendBuffer.size() > 1 && '6' == sendBuffer[1]) {
+			pumpControllerView->changeCartridgeView(cartridge, true);
+		}
+		pSerialPort->write(sendBuffer);
+		pSerialPort->waitForBytesWritten(150);
+		std::this_thread::sleep_for(std::chrono::milliseconds(700));
+		if (isCartridge) {
+			pumpControllerView->changeCartridgeView(cartridge, false);
 		}
 	}
+	data.clear();
+}
+void Controller::startUpAirDelivery(bool shuffle) {
+	if (!isReady()) {
+		return;
+	}
+	clearBuffer();
+	auto& queue = pumpControllerModel->deliveryQueue;
+	if (queue.empty()) {
+		if (shuffle) {
+			pumpControllerModel->randomGasAirDelivery();
+		} else {
+			pumpControllerModel->sequenceGasAirDelivery();
+		}
+	}
+	for (auto it = 0; it < S_COMMAND_LENGTH && !queue.empty(); ++it) {
+		pumpControllerModel->sendCommandData.push_back(queue.front());
+		queue.pop_front();
+	}
+	sendCommand(S_COMMAND_LENGTH, 1);
 }
 void Controller::prepareTheGasAirMixture() {
+	clearBuffer();
 	pumpControllerModel->calculatePrepareTheGasAirMixture();
-	sendCommand(SIXTH_COMMAND_LENGTH, 6);
+	sendCommand(SIXTH_COMMAND_LENGTH, NumValves);
 	settings->saveWorkspace();
 }
 void Controller::changeGasSupplyTime(int time) {
+	clearBuffer();
 	pumpControllerModel->gasSupplyTime(time);
-	sendCommand(3, 6);
+	sendCommand(3, NumValves);
 }
 void Controller::startUpShuffleAirDelivery() {
-	if (isReady()) {
-		if (!pumpControllerModel->isBufferClear()) {
-			clearBuffer();
-		}
-	pumpControllerModel->randomGasAirDelivery();
-	sendCommand(S_COMMAND_LENGTH, 1);
-	}
+	startUpAirDelivery(true);
 }
 void Controller::startUpSequenceAirDelivery() {
-	if (isReady()) {
-		if (!pumpControllerModel->isBufferClear()) {
-			clearBuffer();
-		}
-	pumpControllerModel->sequenceGasAirDelivery();
-	sendCommand(S_COMMAND_LENGTH, 1);
-	}
+	startUpAirDelivery(false);
 }
 void Controller::stopAirDelivery() {
 	if (isReady()) {
-		if (!pumpControllerModel->isBufferClear()) {
-			clearBuffer();
-		}
-	pumpControllerModel->stopAirSystem();
+		pumpControllerModel->clearBuffer();
+		pumpControllerModel->stopAirSystem();
 	sendCommand(S_COMMAND_LENGTH, 1);
 	}
 }
 void Controller::valveCloseCommand(char valve = 'A') {
 	if (isReady()) {
+		clearBuffer();
 		pumpControllerModel->valveCloseCommand(valve);
 		sendCommand(S_COMMAND_LENGTH, 1);
 	}
 }
 void Controller::manualSetting(const std::string& command) {
+	clearBuffer();
 	pumpControllerModel->addCustomCommand(command);
 	sendCommand(static_cast<int>(command.length()), 1);
 }
@@ -150,6 +167,12 @@ std::string Controller::getComPortName() const {
 }
 void Controller::setWorkingVolume(int vol) {
 	pumpControllerModel->setWorkingVolume(vol);
+}
+void Controller::setTimesMode(bool mode) {
+	pumpControllerModel->setTimesMode(mode);
+}
+void Controller::resetDelivery() {
+	pumpControllerModel->deliveryQueue.clear();
 }
 int Controller::getWorkingVolume() const {
 	return pumpControllerModel->getWorkingVolume();

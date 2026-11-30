@@ -8,11 +8,16 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
         MACOSX_BUNDLE ON
 )
 
-add_custom_command(
-        TARGET ${PROJECT_NAME}
-        PRE_BUILD
-        COMMAND ${CMAKE_COMMAND}
-        -DHEADER_DIR:PATH="${PROJECT_SOURCE_DIR}/businessLogic"
-        -DCACHE_DIR:PATH="${PROJECT_SOURCE_DIR}/cmake"
-        -P "${PROJECT_SOURCE_DIR}/cmake/buildCounter.cmake"
+install(TARGETS ${PROJECT_NAME}
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        BUNDLE DESTINATION .
 )
+
+if(COMMAND qt_generate_deploy_app_script)
+    qt_generate_deploy_app_script(
+            TARGET ${PROJECT_NAME}
+            OUTPUT_SCRIPT DEPLOY_SCRIPT
+            NO_UNSUPPORTED_PLATFORM_ERROR
+    )
+    install(SCRIPT ${DEPLOY_SCRIPT})
+endif()

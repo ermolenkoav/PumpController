@@ -15,6 +15,7 @@ class Controller {
 	bool readyToGo = false;
 
 	void sendCommand(int, int);
+	void startUpAirDelivery(bool);
 
 public:
 
@@ -45,6 +46,8 @@ public:
 	void setComPortName(const std::string&);
 	[[nodiscard]] std::string getComPortName() const;
 	void setWorkingVolume(int);
+	void setTimesMode(bool);
+	void resetDelivery();
 	[[nodiscard]] int getWorkingVolume() const;
 
 };

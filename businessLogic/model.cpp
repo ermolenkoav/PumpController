@@ -23,7 +23,7 @@ void PumpControllerModel::valveCloseCommand(char valve) {
 void PumpControllerModel::gasSupplyTime(int seconds) {
 	if (seconds >= 0 && seconds <= 9) {
 		for (auto it = 0; it < NumValves; it++) {
-			if (0 == startValueDouble[it]) {
+			if (!isActive(it)) {
 				continue;
 			}
 			sendCommandData.push_back(cartridgeName[it]);
@@ -34,23 +34,19 @@ void PumpControllerModel::gasSupplyTime(int seconds) {
 }
 void PumpControllerModel::calculatePrepareTheGasAirMixture() {
 	for (auto it = 0; it < NumValves; it++) {
-		if (0 == startValueDouble[it]) {
+		if (!isActive(it)) {
+			continue;
+		}
+		auto iworkingVolume = static_cast<int>(workingVolume - '0') * 10;
+		auto times = timesMode ? startValueInt[it] : calculateValue(startValueDouble[it], iworkingVolume);
+		if ((0 > times) || (20 < times)) {
 			continue;
 		}
 		sendCommandData.push_back(cartridgeName[it]);
 		sendCommandData.push_back('6');
 		sendCommandData.push_back(workingVolume);
-		auto iworkingVolume = static_cast<int>(workingVolume - '0') * 10;
-		auto times = calculateValue(startValueDouble[it], iworkingVolume);
-		if ( (0 <= times) && (20 >= times) ) {
-			sendCommandData.push_back('0');
-			sendCommandData.push_back(static_cast<char>('0' + times));
-		}
-		else if ( (10 <= times) && (20 >= times) ) {
-			sendCommandData.push_back('1');
-			times -= 10;
-			sendCommandData.push_back('0' + times);
-		}
+		sendCommandData.push_back(static_cast<char>('0' + times / 10));
+		sendCommandData.push_back(static_cast<char>('0' + times % 10));
 	}
 }
 bool PumpControllerModel::setSupplyTime(int temp) {
@@ -85,24 +81,34 @@ void PumpControllerModel::randomGasAirDelivery() {
 	shuffleValves(sequence, NumValves);
 
 	for (auto it = 0; it < NumValves; it++) {
-		if (0 == startValueDouble[it]) {
+		if (!isActive(sequence[it])) {
 			continue;
 		}
-		sendCommandData.push_back(cartridgeName[sequence[it]]);
-		sendCommandData.push_back('S');
+		deliveryQueue.push_back(cartridgeName[sequence[it]]);
+		deliveryQueue.push_back('S');
 	}
 }
 void PumpControllerModel::sequenceGasAirDelivery() {
 	for (auto it = 0; it < NumValves; it++) {
-		if (0 == startValueDouble[it]) {
+		if (!isActive(it)) {
 			continue;
 		}
-		sendCommandData.push_back(cartridgeName[it]);
-		sendCommandData.push_back('S');
+		deliveryQueue.push_back(cartridgeName[it]);
+		deliveryQueue.push_back('S');
 	}
 }
 int PumpControllerModel::calculateValue(const double _initialValue, int _startVolume = 10) const {
-	return static_cast<int>(std::round(log(_initialValue / finalValue) / log(finalValue / _startVolume)));
+	auto value = std::round(std::log(_initialValue / finalValue) / std::log(finalValue / _startVolume));
+	if (!std::isfinite(value) || value < 0 || value > 20) {
+		return -1;
+	}
+	return static_cast<int>(value);
+}
+bool PumpControllerModel::isActive(int index) const {
+	return timesMode ? (0 != startValueInt[index]) : (0 != startValueDouble[index]);
+}
+void PumpControllerModel::setTimesMode(bool mode) {
+	timesMode = mode;
 }
 void PumpControllerModel::shuffleValves(int *arr, size_t n) {
 	if (n > 1) {
@@ -132,6 +138,7 @@ double PumpControllerModel::getValue(int index) const {
 }
 void PumpControllerModel::clearBuffer() {
 	sendCommandData.clear();
+	deliveryQueue.clear();
 }
 bool PumpControllerModel::isBufferClear() {
 	return sendCommandData.empty();
@@ -152,5 +159,7 @@ int PumpControllerModel::getWorkingVolume() const {
 	return static_cast<int>(workingVolume - '0');
 }
 void PumpControllerModel::setWorkingVolume(int vol) {
-	workingVolume = static_cast<char>(vol + '0');
+	if (WorkingVolumeMin <= vol && WorkingVolumeMax >= vol) {
+		workingVolume = static_cast<char>(vol + '0');
+	}
 }

@@ -1,15 +1,8 @@
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets SerialPort)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Core Widgets SerialPort)
 find_package(Poco REQUIRED COMPONENTS Foundation JSON)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
-
-set(EXTERNAL_INCLUDES
-		${Qt6Widgets_INCLUDE_DIRS}
-		${Qt6SerialPort_INCLUDE_DIRS}
-		${Poco_INCLUDE_DIRS}
-		${PocoJson_INCLUDE_DIRS}
-)
 
 set(EXTERNAL_LIBS
 		Poco::Foundation

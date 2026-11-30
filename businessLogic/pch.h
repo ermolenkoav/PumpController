@@ -13,6 +13,6 @@ constexpr auto DelayTimeMax      = 100;
 constexpr auto SupplyTimeMin     = 1;
 constexpr auto SupplyTimeMax     = 9;
 constexpr auto WorkingVolumeMin  = 1;
-constexpr auto WorkingVolumeMax  = 10;
+constexpr auto WorkingVolumeMax  = 9;
 constexpr auto TimesofInningsMin = 0;
 constexpr auto TimesofInningsMax = 100;
