@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstdlib>
 #include "model.h"
 
 void PumpControllerModel::addCustomCommand(const std::string& command) {
