@@ -51,7 +51,6 @@ Every command is ASCII text. It starts with the cartridge letter (`A`–`F`), fo
 - CMake 3.21 or newer, with Ninja recommended
 - A C++17 compiler: MSVC, Clang or GCC
 - [Qt 6.12 LTS](https://www.qt.io/) with the Core, Widgets and SerialPort modules
-- [POCO](https://pocoproject.org/), Foundation and JSON components
 - [GoogleTest](https://github.com/google/googletest), only needed for the unit tests
 
 The easiest way to get the dependencies is [vcpkg](https://vcpkg.io/). Its manifest in `vcpkg.json` pins Qt to version 6.12 or newer.
@@ -117,7 +116,7 @@ businessLogic/   MVC core
   mainwindow.*     Qt Widgets UI (view)
   controller.*     Serial port handling and command dispatch
   model.*          Mixture calculation and command encoding
-  settings.*       JSON workspace persistence (POCO)
+  settings.*       JSON workspace persistence (QJsonDocument)
   csvLog.*         CSV delivery log
 cmake/           Build options, compiler flags, dependencies, packaging, build counter
 tests/           GoogleTest unit tests
