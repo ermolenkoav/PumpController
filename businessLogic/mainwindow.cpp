@@ -1,14 +1,15 @@
-#include <QSerialPortInfo>
-#include <QMessageBox>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QMessageBox>
+#include <QSerialPortInfo>
 #include <QTimer>
 
+#include <chrono>
 #include <thread>
 
 #include "mainwindow.h"
-#include "version.h"
 #include "model.h"
+#include "version.h"
 
 MainWindow::MainWindow(QWidget *parent) : QWidget(parent = nullptr) {
 	setWindowFlags(Qt::MSWindowsFixedSizeDialogHint);

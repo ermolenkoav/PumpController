@@ -1,9 +1,13 @@
 #include "settings.h"
-#include "mainwindow.h"
-#include "model.h"
+#include <Poco/JSON/Array.h>
+#include <Poco/JSON/Object.h>
 #include <Poco/JSON/Parser.h>
 #include <Poco/JSON/Stringifier.h>
+#include "mainwindow.h"
+#include "model.h"
 
+#include <fstream>
+#include <iterator>
 #include <sstream>
 
 Settings::Settings(std::shared_ptr<PumpControllerModel> pModel, MainWindow* pView)

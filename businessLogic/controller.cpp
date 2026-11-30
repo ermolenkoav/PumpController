@@ -1,5 +1,6 @@
 #include "controller.h"
 
+#include <chrono>
 #include <thread>
 
 #include "mainwindow.h"
