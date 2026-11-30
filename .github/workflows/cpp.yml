@@ -7,6 +7,10 @@ on:
       - dev
     tags:
       - '*.*.*'
+  pull_request:
+    branches:
+      - main
+      - dev
   workflow_dispatch:
     inputs:
       environment:
@@ -23,7 +27,7 @@ jobs:
       - name: Set up Git repository
         uses: actions/checkout@v7.0.1
       - name: Install dependencies
-        run: sudo apt update && sudo apt install -y clang cmake ninja-build libpoco-dev libglx-dev libgl1-mesa-dev libxkbcommon-dev googletest
+        run: sudo apt update && sudo apt install -y clang cmake ninja-build libglx-dev libgl1-mesa-dev libxkbcommon-dev googletest
       - name: Install Qt
         uses: jurplel/install-qt-action@v4.5.0
         with:

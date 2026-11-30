@@ -1,68 +1,81 @@
 #include "settings.h"
-#include <Poco/JSON/Array.h>
-#include <Poco/JSON/Object.h>
-#include <Poco/JSON/Parser.h>
-#include <Poco/JSON/Stringifier.h>
 #include "mainwindow.h"
 #include "model.h"
 
-#include <fstream>
-#include <iterator>
-#include <sstream>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+namespace {
+QString key(const std::string& name) {
+	return QString::fromStdString(name);
+}
+}
 
 Settings::Settings(std::shared_ptr<PumpControllerModel> pModel, MainWindow* pView)
 		 : pumpControllerModel{std::move( pModel )}, pumpControllerView { pView } {}
 
 void Settings::saveWorkspace() {
-	if (std::ofstream settingFile(settingsFileName); settingFile.is_open()) {
-		// Window geometry:
-        Poco::JSON::Array::Ptr geometry = new Poco::JSON::Array();
-        geometry->set(0, pumpControllerView->getWindowPos().first);
-        geometry->set(1, pumpControllerView->getWindowPos().second);
-		// Valves value:
-        Poco::JSON::Array::Ptr concentration = new Poco::JSON::Array();
-		for (auto it = 0; it < NumValves; it++) {
-            concentration->set(it, pumpControllerModel->getValue(it));
-		}
-
-        Poco::JSON::Object::Ptr settings = new Poco::JSON::Object();
-		settings->set(cstrWorkingVolume, pumpControllerModel->getWorkingVolume());
-        settings->set(cstrSupplyTimes, pumpControllerModel->getSupplyTime());
-        settings->set(cstrDelayTimes, pumpControllerModel->getDelayTime());
-        settings->set(cstrComPort, pumpControllerModel->getComPortName());
-        settings->set(cstrConcentration, concentration);
-        settings->set(cstrGeometry, geometry);
-
-		std::ostringstream oss;
-		Poco::JSON::Stringifier::stringify(settings, oss, 4);
-		settingFile << oss.str();
+	QFile settingFile(key(settingsFileName));
+	if (!settingFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+		return;
 	}
+
+	const auto windowPosition = pumpControllerView->getWindowPos();
+	QJsonArray geometry{ windowPosition.first, windowPosition.second };
+
+	QJsonArray concentration;
+	for (auto it = 0; it < NumValves; it++) {
+		concentration.append(pumpControllerModel->getValue(it));
+	}
+
+	QJsonObject settings;
+	settings[key(cstrWorkingVolume)] = pumpControllerModel->getWorkingVolume();
+	settings[key(cstrSupplyTimes)] = pumpControllerModel->getSupplyTime();
+	settings[key(cstrDelayTimes)] = pumpControllerModel->getDelayTime();
+	settings[key(cstrComPort)] = key(pumpControllerModel->getComPortName());
+	settings[key(cstrConcentration)] = concentration;
+	settings[key(cstrGeometry)] = geometry;
+
+	settingFile.write(QJsonDocument(settings).toJson(QJsonDocument::Indented));
 }
 void Settings::loadWorkspace() {
-	if (std::ifstream settingFile(settingsFileName); settingFile.is_open()) {
-		std::string jsonData((std::istreambuf_iterator<char>(settingFile)),
-							  std::istreambuf_iterator<char>());
-		Poco::JSON::Parser parser;
-		try {
-			auto result = parser.parse(jsonData);
-			auto object = result.extract<Poco::JSON::Object::Ptr>();
+	QFile settingFile(key(settingsFileName));
+	if (!settingFile.open(QIODevice::ReadOnly)) {
+		return;
+	}
 
-			pumpControllerModel->setComPortName(object->getValue<std::string>(cstrComPort));
-			pumpControllerModel->setSupplyTime(object->getValue<int>(cstrSupplyTimes));
-			pumpControllerModel->setDelayTime(object->getValue<int>(cstrDelayTimes));
-			pumpControllerModel->setWorkingVolume(object->getValue<int>(cstrWorkingVolume));
+	QJsonParseError error{};
+	const auto document = QJsonDocument::fromJson(settingFile.readAll(), &error);
+	if (error.error != QJsonParseError::NoError || !document.isObject()) {
+		return;
+	}
+	const auto object = document.object();
 
-			auto concentration = object->getArray(cstrConcentration);
-			for (auto i = 0; i < NumValves; ++i) {
-				pumpControllerModel->setValue(concentration->getElement<double>(i), i);
-			}
+	if (const auto value = object.value(key(cstrComPort)); value.isString()) {
+		pumpControllerModel->setComPortName(value.toString().toStdString());
+	}
+	if (const auto value = object.value(key(cstrSupplyTimes)); value.isDouble()) {
+		pumpControllerModel->setSupplyTime(value.toInt());
+	}
+	if (const auto value = object.value(key(cstrDelayTimes)); value.isDouble()) {
+		pumpControllerModel->setDelayTime(value.toInt());
+	}
+	if (const auto value = object.value(key(cstrWorkingVolume)); value.isDouble()) {
+		pumpControllerModel->setWorkingVolume(value.toInt());
+	}
 
-			auto geometry = object->getArray(cstrGeometry);
-			for(auto it = 0; it < 2; ++it) {
-				windowPos[it] = geometry->getElement<int>(it);
-			}
-			pumpControllerView->setWindowPos(windowPos);
+	const auto concentration = object.value(key(cstrConcentration)).toArray();
+	for (auto i = 0; i < NumValves && i < concentration.size(); ++i) {
+		pumpControllerModel->setValue(concentration.at(i).toDouble(), i);
+	}
+
+	const auto geometry = object.value(key(cstrGeometry)).toArray();
+	if (geometry.size() >= 2) {
+		for (auto it = 0; it < 2; ++it) {
+			windowPos[it] = geometry.at(it).toInt();
 		}
-		catch(...) {}
+		pumpControllerView->setWindowPos(windowPos);
 	}
 }

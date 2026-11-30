@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 4.3.1)
 
 project(PumpController VERSION 0.11.2 LANGUAGES CXX)
 
